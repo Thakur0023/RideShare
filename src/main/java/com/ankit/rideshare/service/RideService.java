@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -50,8 +51,9 @@ public class RideService {
 
     @Transactional
     public Ride requestRide(Long riderId, double pickupLat, double pickupLng,
-                            double dropLat, double dropLng) {
-        double fare = pricingService.estimateFare(pickupLat, pickupLng, dropLat, dropLng);
+                            double dropLat, double dropLng,
+                            String pickupName, String dropName) {
+        FareBreakdown fare = pricingService.breakdown(pickupLat, pickupLng, dropLat, dropLng);
 
         Ride ride = Ride.builder()
                 .riderId(riderId)
@@ -59,7 +61,13 @@ public class RideService {
                 .pickupLng(pickupLng)
                 .dropLat(dropLat)
                 .dropLng(dropLng)
-                .estimatedFare(fare)
+                .pickupName(clean(pickupName))
+                .dropName(clean(dropName))
+                .estimatedFare(fare.total())
+                .baseFare(fare.baseFare())
+                .distanceKm(fare.distanceKm())
+                .perKmRate(fare.perKmRate())
+                .surgeMultiplier(fare.surgeMultiplier())
                 .status(RideStatus.REQUESTED)
                 .build();
         ride = rideRepository.save(ride);
@@ -78,6 +86,14 @@ public class RideService {
             changeStatus(ride, RideStatus.NO_DRIVER_FOUND);
         }
         return ride;
+    }
+
+    private String clean(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        String trimmed = name.trim();
+        return trimmed.length() > 255 ? trimmed.substring(0, 255) : trimmed;
     }
 
     @Transactional
@@ -105,5 +121,30 @@ public class RideService {
             driverProfileRepository.releaseDriver(ride.getDriverId());
         }
         return ride;
+    }
+
+    private static final List<RideStatus> ACTIVE_STATUSES =
+            List.of(RideStatus.ACCEPTED, RideStatus.DRIVER_ARRIVED, RideStatus.IN_PROGRESS);
+
+    @Transactional(readOnly = true)
+    public Ride getRide(Long rideId, Long userId) {
+        Ride ride = rideRepository.findById(rideId)
+                .orElseThrow(() -> new RideNotFoundException(rideId));
+        boolean isRider = userId.equals(ride.getRiderId());
+        boolean isDriver = userId.equals(ride.getDriverId());
+        if (!isRider && !isDriver) {
+            throw new ForbiddenActionException("You are not part of this ride");
+        }
+        return ride;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Ride> getActiveRide(Long userId) {
+        Optional<Ride> asRider =
+                rideRepository.findFirstByRiderIdAndStatusInOrderByRequestedAtDesc(userId, ACTIVE_STATUSES);
+        if (asRider.isPresent()) {
+            return asRider;
+        }
+        return rideRepository.findFirstByDriverIdAndStatusInOrderByRequestedAtDesc(userId, ACTIVE_STATUSES);
     }
 }

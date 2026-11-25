@@ -23,6 +23,10 @@ public interface DriverProfileRepository extends JpaRepository<DriverProfile, Lo
     int releaseDriver(@Param("driverId") Long driverId);
 
     @Modifying
+    @Query("UPDATE DriverProfile d SET d.isAvailable = :available WHERE d.userId = :driverId")
+    int setAvailability(@Param("driverId") Long driverId, @Param("available") boolean available);
+
+    @Modifying
     @Query("UPDATE DriverProfile d SET d.currentLat = :lat, d.currentLng = :lng, d.locationUpdatedAt = :now WHERE d.userId = :driverId")
     int updateLocation(@Param("driverId") Long driverId,
                        @Param("lat") double lat,

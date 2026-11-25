@@ -39,6 +39,17 @@ public class Ride {
     @Column(nullable = true)
     private Double estimatedFare;
 
+    @Column(length = 255)
+    private String pickupName;
+
+    @Column(length = 255)
+    private String dropName;
+
+    private Double distanceKm;
+    private Double baseFare;
+    private Double perKmRate;
+    private Double surgeMultiplier;
+
     @Column(nullable = true)
     private Double finalFare;
 

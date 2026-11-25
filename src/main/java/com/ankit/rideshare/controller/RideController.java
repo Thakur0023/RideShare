@@ -1,38 +1,62 @@
 package com.ankit.rideshare.controller;
 
 import com.ankit.rideshare.dto.RideRequestDto;
+import com.ankit.rideshare.dto.RideResponse;
 import com.ankit.rideshare.entity.Ride;
 import com.ankit.rideshare.entity.RideStatus;
+import com.ankit.rideshare.service.RideMapper;
 import com.ankit.rideshare.service.RideService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/rides")
 public class RideController {
 
     private final RideService rideService;
+    private final RideMapper rideMapper;
 
-    public RideController(RideService rideService) {
+    public RideController(RideService rideService, RideMapper rideMapper) {
         this.rideService = rideService;
+        this.rideMapper = rideMapper;
     }
 
     @PostMapping
-    public Ride requestRide(@AuthenticationPrincipal Long riderId,
-                            @RequestBody RideRequestDto request) {
-        return rideService.requestRide(
+    public RideResponse requestRide(@AuthenticationPrincipal Long riderId,
+                                    @RequestBody RideRequestDto request) {
+        Ride ride = rideService.requestRide(
                 riderId,
                 request.pickupLat(),
                 request.pickupLng(),
                 request.dropLat(),
-                request.dropLng()
+                request.dropLng(),
+                request.pickupName(),
+                request.dropName()
         );
+        return rideMapper.toResponse(ride);
     }
 
     @PatchMapping("/{rideId}/status")
-    public Ride updateStatus(@AuthenticationPrincipal Long userId,
-                             @PathVariable Long rideId,
-                             @RequestParam RideStatus target) {
-        return rideService.updateStatus(rideId, target, userId);
+    public RideResponse updateStatus(@AuthenticationPrincipal Long userId,
+                                     @PathVariable Long rideId,
+                                     @RequestParam RideStatus target) {
+        return rideMapper.toResponse(rideService.updateStatus(rideId, target, userId));
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<RideResponse> getActiveRide(@AuthenticationPrincipal Long userId) {
+        Optional<Ride> ride = rideService.getActiveRide(userId);
+        if (ride.isPresent()) {
+            return ResponseEntity.ok(rideMapper.toResponse(ride.get()));
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{rideId}")
+    public RideResponse getRide(@AuthenticationPrincipal Long userId, @PathVariable Long rideId) {
+        return rideMapper.toResponse(rideService.getRide(rideId, userId));
     }
 }

@@ -66,4 +66,19 @@ class PricingServiceTest {
 
         assertEquals(121.13, fare, 0.05);
     }
+
+    @Test
+    void breakdownExplainsTheTotal() {
+        when(driverProfileRepository.findAvailableInBoundingBox(
+                anyDouble(), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(List.of(new DriverProfile()));
+
+        FareBreakdown fare = pricingService.breakdown(28.6139, 77.2090, 28.6500, 77.2300);
+
+        assertEquals(40.0, fare.baseFare(), 0.001);
+        assertEquals(12.0, fare.perKmRate(), 0.001);
+        assertEquals(1.5, fare.surgeMultiplier(), 0.001);
+        assertEquals(4.51, fare.distanceKm(), 0.01);
+        assertEquals(121.13, fare.total(), 0.05);
+    }
 }
