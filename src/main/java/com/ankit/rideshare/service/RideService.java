@@ -9,6 +9,7 @@ import com.ankit.rideshare.exception.RideNotFoundException;
 import com.ankit.rideshare.repository.DriverProfileRepository;
 import com.ankit.rideshare.repository.RideRepository;
 import com.ankit.rideshare.repository.RideStatusHistoryRepository;
+import com.ankit.rideshare.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,11 +26,15 @@ public class RideService {
     private final PricingService pricingService;
     private final DriverProfileRepository driverProfileRepository;
 
-    public RideService(RideRepository rideRepository,
+    private final UserRepository userRepository;
+
+    public RideService(UserRepository userRepository,
+                       RideRepository rideRepository,
                        RideStatusHistoryRepository historyRepository,
                        RideMatchingService matchingService,
                        PricingService pricingService,
                        DriverProfileRepository driverProfileRepository) {
+        this.userRepository = userRepository;
         this.rideRepository = rideRepository;
         this.historyRepository = historyRepository;
         this.matchingService = matchingService;
@@ -53,6 +58,11 @@ public class RideService {
     public Ride requestRide(Long riderId, double pickupLat, double pickupLng,
                             double dropLat, double dropLng,
                             String pickupName, String dropName) {
+        // Serialize bookings for this rider before reading their active trip.
+        userRepository.findLockedById(riderId).orElseThrow(() -> new ForbiddenActionException("Unknown rider"));
+        if (rideRepository.findFirstByRiderIdAndStatusInOrderByRequestedAtDesc(riderId, ACTIVE_STATUSES).isPresent()) {
+            throw new IllegalStateException("Finish or cancel your current ride first");
+        }
         FareBreakdown fare = pricingService.breakdown(pickupLat, pickupLng, dropLat, dropLng);
 
         Ride ride = Ride.builder()
@@ -98,7 +108,7 @@ public class RideService {
 
     @Transactional
     public Ride updateStatus(Long rideId, RideStatus target, Long userId) {
-        Ride ride = rideRepository.findById(rideId)
+        Ride ride = rideRepository.findLockedById(rideId)
                 .orElseThrow(() -> new RideNotFoundException(rideId));
 
         boolean isRider = ride.getRiderId().equals(userId);
@@ -108,7 +118,7 @@ public class RideService {
             throw new ForbiddenActionException("You are not part of this ride");
         }
         if(target != RideStatus.CANCELLED && !isDriver) {
-            throw new ForbiddenActionException("Only the assigned driver can set status" + target);
+            throw new ForbiddenActionException("Only the assigned driver can set status " + target);
         }
         changeStatus(ride, target);
 

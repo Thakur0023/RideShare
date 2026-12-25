@@ -10,6 +10,9 @@ import java.time.Instant;
 import java.util.List;
 
 public interface DriverProfileRepository extends JpaRepository<DriverProfile, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<DriverProfile> findLockedByUserId(Long id);
+
     @Query("SELECT d FROM DriverProfile d WHERE d.isAvailable = true AND d.currentLat BETWEEN :minLat AND :maxLat AND d.currentLng BETWEEN :minLng AND :maxLng")
     List<DriverProfile> findAvailableInBoundingBox(@Param("minLat") double minLat, @Param("maxLat") double maxLat,
     @Param("minLng") double minLng, @Param("maxLng") double maxLng);

@@ -3,3 +3,6 @@ target
 .git
 *.iml
 .env
+data/
+.env.*
+*.log

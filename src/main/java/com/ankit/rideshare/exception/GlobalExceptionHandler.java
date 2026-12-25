@@ -46,6 +46,13 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> invalidFields(org.springframework.web.bind.MethodArgumentNotValidException ex) {
+        var field = ex.getBindingResult().getFieldError();
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                field == null ? "Check your input" : field.getField() + " " + field.getDefaultMessage());
+    }
+
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(Map.of(
                 "timestamp", Instant.now().toString(),

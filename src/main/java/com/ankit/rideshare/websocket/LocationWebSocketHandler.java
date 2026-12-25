@@ -41,7 +41,7 @@ public class LocationWebSocketHandler extends TextWebSocketHandler {
         Long rideId = extractRideId(session);
 
         Ride ride = rideRepository.findById(rideId).orElse(null);
-        boolean allowed = ride != null
+        boolean allowed = ride != null && ride.getStatus().isActive()
                 && (ride.getRiderId().equals(userId)
                 || (ride.getDriverId() != null && ride.getDriverId().equals(userId)));
 
@@ -49,7 +49,11 @@ public class LocationWebSocketHandler extends TextWebSocketHandler {
             session.close(CloseStatus.POLICY_VIOLATION);
             return;
         }
-        rooms.computeIfAbsent(rideId, id -> new CopyOnWriteArraySet<>()).add(session);
+        rooms.compute(rideId, (id, existing) -> {
+            Set<WebSocketSession> room = existing == null ? new CopyOnWriteArraySet<>() : existing;
+            room.add(session);
+            return room;
+        });
     }
 
     @Override
@@ -58,7 +62,7 @@ public class LocationWebSocketHandler extends TextWebSocketHandler {
         Long rideId = extractRideId(session);
 
         Ride ride = rideRepository.findById(rideId).orElse(null);
-        if (ride == null || ride.getDriverId() == null || !ride.getDriverId().equals(userId)) {
+        if (ride == null || !ride.getStatus().isActive() || ride.getDriverId() == null || !ride.getDriverId().equals(userId)) {
             return;
         }
 
@@ -69,6 +73,10 @@ public class LocationWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        if (location == null || location.lat() == null || location.lng() == null
+                || !(Math.abs(location.lat()) <= 90 && Math.abs(location.lng()) <= 180)) {
+            return;
+        }
         driverService.updateLocation(userId, location.lat(), location.lng());
 
         Set<WebSocketSession> room = rooms.get(rideId);
@@ -86,10 +94,10 @@ public class LocationWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        Set<WebSocketSession> room = rooms.get(extractRideId(session));
-        if (room != null) {
+        rooms.computeIfPresent(extractRideId(session), (id, room) -> {
             room.remove(session);
-        }
+            return room.isEmpty() ? null : room;
+        });
     }
 
     private Long extractRideId(WebSocketSession session) {

@@ -9,6 +9,10 @@ public enum RideStatus {
     CANCELLED,
     NO_DRIVER_FOUND;
 
+    public boolean isActive() {
+        return this == ACCEPTED || this == DRIVER_ARRIVED || this == IN_PROGRESS;
+    }
+
     public boolean canTransitionTo(RideStatus target) {
         return switch (this) {
             case REQUESTED -> target == ACCEPTED || target == CANCELLED || target == NO_DRIVER_FOUND;

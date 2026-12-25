@@ -39,6 +39,9 @@ public class UserService {
 
     @Transactional
     public User register(RegisterRequest request) {
+        if (request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new InvalidRequestException("Password exceeds 72 bytes");
+        }
         if (request.role() != Role.RIDER && request.role() != Role.DRIVER) {
             throw new InvalidRequestException("Role must be RIDER or DRIVER");
         }
@@ -62,7 +65,7 @@ public class UserService {
             driverProfileRepository.save(DriverProfile.builder()
                     .userId(user.getId())
                     .vehicleType(request.vehicleType())
-                    .isAvailable(true)
+                    .isAvailable(false)
                     .build());
         }
         return user;

@@ -46,6 +46,7 @@ public class RideMatchingService {
         );
 
         return candidates.stream()
+                .filter(d -> haversineKm(pickupLat, pickupLng, d.getCurrentLat(), d.getCurrentLng()) <= SEARCH_RADIUS_KM)
                 .sorted(Comparator.comparingDouble(d -> haversineKm(pickupLat, pickupLng, d.getCurrentLat(), d.getCurrentLng())))
                 .toList();
     }

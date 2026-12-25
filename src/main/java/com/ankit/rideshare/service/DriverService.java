@@ -56,7 +56,7 @@ public class DriverService {
 
     @Transactional
     public void setAvailability(Long driverId, boolean available) {
-        if (!driverProfileRepository.existsById(driverId)) {
+        if (driverProfileRepository.findLockedByUserId(driverId).isEmpty()) {
             throw new DriverNotFoundException(driverId);
         }
         boolean onRide = rideRepository

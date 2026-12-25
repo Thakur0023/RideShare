@@ -16,17 +16,24 @@ import java.util.Optional;
 @RequestMapping("/api/rides")
 public class RideController {
 
+    private final com.ankit.rideshare.service.PricingService pricingService;
     private final RideService rideService;
     private final RideMapper rideMapper;
 
-    public RideController(RideService rideService, RideMapper rideMapper) {
+    public RideController(RideService rideService, RideMapper rideMapper, com.ankit.rideshare.service.PricingService pricingService) {
+        this.pricingService = pricingService;
         this.rideService = rideService;
         this.rideMapper = rideMapper;
     }
 
+    @PostMapping("/estimate")
+    public com.ankit.rideshare.service.FareBreakdown estimate(@jakarta.validation.Valid @RequestBody RideRequestDto request) {
+        return pricingService.breakdown(request.pickupLat(), request.pickupLng(), request.dropLat(), request.dropLng());
+    }
+
     @PostMapping
     public RideResponse requestRide(@AuthenticationPrincipal Long riderId,
-                                    @RequestBody RideRequestDto request) {
+                                    @jakarta.validation.Valid @RequestBody RideRequestDto request) {
         Ride ride = rideService.requestRide(
                 riderId,
                 request.pickupLat(),

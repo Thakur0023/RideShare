@@ -1,3 +1,5 @@
 package com.ankit.rideshare.dto;
 
-public record LocationUpdateRequest(double lat, double lng) {}
+import jakarta.validation.constraints.*;
+
+public record LocationUpdateRequest(@NotNull @Min(-90) @Max(90) Double lat, @NotNull @Min(-180) @Max(180) Double lng) {}

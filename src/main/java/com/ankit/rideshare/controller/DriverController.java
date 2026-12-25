@@ -31,7 +31,7 @@ public class DriverController {
 
     @PatchMapping("/me/location")
     public ResponseEntity<Void> updateLocation(@AuthenticationPrincipal Long driverId,
-                                               @RequestBody LocationUpdateRequest request) {
+                                               @jakarta.validation.Valid @RequestBody LocationUpdateRequest request) {
         driverService.updateLocation(driverId, request.lat(), request.lng());
         return ResponseEntity.noContent().build();
     }

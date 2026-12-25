@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RideRepository extends JpaRepository<Ride, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Ride> findLockedById(Long id);
+
 
     List<Ride> findByRiderIdOrderByRequestedAtDesc(Long riderId);
 
