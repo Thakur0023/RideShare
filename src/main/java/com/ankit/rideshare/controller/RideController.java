@@ -43,27 +43,31 @@ public class RideController {
                 request.pickupName(),
                 request.dropName()
         );
-        return rideMapper.toResponse(ride);
+        return rideMapper.toResponse(ride, riderId);
     }
+
+    public record StartRequest(String otp) {}
 
     @PatchMapping("/{rideId}/status")
     public RideResponse updateStatus(@AuthenticationPrincipal Long userId,
                                      @PathVariable Long rideId,
-                                     @RequestParam RideStatus target) {
-        return rideMapper.toResponse(rideService.updateStatus(rideId, target, userId));
+                                     @RequestParam RideStatus target,
+                                     @RequestBody(required = false) StartRequest request) {
+        return rideMapper.toResponse(rideService.updateStatus(rideId, target, userId,
+                request == null ? null : request.otp()), userId);
     }
 
     @GetMapping("/active")
     public ResponseEntity<RideResponse> getActiveRide(@AuthenticationPrincipal Long userId) {
         Optional<Ride> ride = rideService.getActiveRide(userId);
         if (ride.isPresent()) {
-            return ResponseEntity.ok(rideMapper.toResponse(ride.get()));
+            return ResponseEntity.ok(rideMapper.toResponse(ride.get(), userId));
         }
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{rideId}")
     public RideResponse getRide(@AuthenticationPrincipal Long userId, @PathVariable Long rideId) {
-        return rideMapper.toResponse(rideService.getRide(rideId, userId));
+        return rideMapper.toResponse(rideService.getRide(rideId, userId), userId);
     }
 }

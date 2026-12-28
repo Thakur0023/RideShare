@@ -59,6 +59,9 @@ public class Ride {
     @Column(nullable = true)
     private Instant completedAt;
 
+    private Integer startFailures;
+    private Instant startBlockedUntil;
+
     @Version
     private Long version;
 

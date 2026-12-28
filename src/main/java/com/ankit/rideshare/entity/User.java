@@ -30,6 +30,12 @@ public class User {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(unique = true, length = 36)
+    private String challengeId;
+    private String otpHash;
+    private Instant resendAt;
+    private Integer otpFailures;
+
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();

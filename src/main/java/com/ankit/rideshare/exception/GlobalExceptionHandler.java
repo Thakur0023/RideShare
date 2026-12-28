@@ -11,6 +11,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(com.ankit.rideshare.service.LoginSms.Unavailable.class)
+    public ResponseEntity<Map<String, Object>> smsUnavailable() {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE,
+                "Free SMS unavailable or daily limit reached. Turn off Test SMS verification to log in.");
+    }
+
     @ExceptionHandler(RideNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(RideNotFoundException ex) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());

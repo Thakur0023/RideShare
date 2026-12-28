@@ -19,5 +19,6 @@ public record RideResponse(
         Double finalFare,
         Instant requestedAt,
         Instant completedAt,
+        String startOtp,
         FareDetails fare
 ) {}

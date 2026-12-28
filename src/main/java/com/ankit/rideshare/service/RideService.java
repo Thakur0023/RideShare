@@ -28,12 +28,15 @@ public class RideService {
 
     private final UserRepository userRepository;
 
-    public RideService(UserRepository userRepository,
+    private final RideStartCode startCode;
+
+    public RideService(UserRepository userRepository, RideStartCode startCode,
                        RideRepository rideRepository,
                        RideStatusHistoryRepository historyRepository,
                        RideMatchingService matchingService,
                        PricingService pricingService,
                        DriverProfileRepository driverProfileRepository) {
+        this.startCode = startCode;
         this.userRepository = userRepository;
         this.rideRepository = rideRepository;
         this.historyRepository = historyRepository;
@@ -106,8 +109,9 @@ public class RideService {
         return trimmed.length() > 255 ? trimmed.substring(0, 255) : trimmed;
     }
 
-    @Transactional
-    public Ride updateStatus(Long rideId, RideStatus target, Long userId) {
+    // Persist the failed attempt counter even when a start code is rejected.
+    @Transactional(noRollbackFor = com.ankit.rideshare.exception.InvalidRequestException.class)
+    public Ride updateStatus(Long rideId, RideStatus target, Long userId, String otp) {
         Ride ride = rideRepository.findLockedById(rideId)
                 .orElseThrow(() -> new RideNotFoundException(rideId));
 
@@ -120,6 +124,7 @@ public class RideService {
         if(target != RideStatus.CANCELLED && !isDriver) {
             throw new ForbiddenActionException("Only the assigned driver can set status " + target);
         }
+        if (target == RideStatus.IN_PROGRESS) startCode.verify(ride, otp);
         changeStatus(ride, target);
 
         if (target == RideStatus.COMPLETED) {

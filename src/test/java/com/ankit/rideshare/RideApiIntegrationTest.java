@@ -61,6 +61,54 @@ class RideApiIntegrationTest {
         return auth.get("token").asString();
     }
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.ankit.rideshare.service.LoginSms sms;
+
+    @Autowired com.ankit.rideshare.repository.UserRepository users;
+
+    @Test
+    void smsChallengeChecksPasswordCooldownExpiryAndReplay() throws Exception {
+        for (String role : new String[]{"RIDER", "DRIVER"}) {
+            String phone = role.equals("RIDER") ? "9000000004" : "9000000005";
+            account(phone, role);
+            String login = """
+                    {"phone":"%s","password":"demo1234","sms":true}
+                    """.formatted(phone);
+            call("POST", "/auth/login", null, login.replace("demo1234", "wrong"), 401);
+            var challenge = call("POST", "/auth/login", null, login, 202);
+            assertFalse(challenge.has("token"));
+            assertFalse(challenge.has("otp"));
+            assertEquals(300, challenge.get("retryAfterSeconds").asInt());
+            var again = call("POST", "/auth/login", null, login, 202);
+            assertEquals(challenge.get("challengeId"), again.get("challengeId"));
+            var codes = org.mockito.ArgumentCaptor.forClass(String.class);
+            org.mockito.Mockito.verify(sms).send(org.mockito.Mockito.eq("+91" + phone), codes.capture());
+            String body = """
+                    {"challengeId":"%s","otp":"%s"}
+                    """.formatted(challenge.get("challengeId").asString(), codes.getValue());
+            String wrong = body.replace(codes.getValue(), codes.getValue().equals("000000") ? "111111" : "000000");
+            for (int i = 0; i < 5; i++) call("POST", "/auth/verify", null, wrong, 400);
+            call("POST", "/auth/verify", null, body, 400);
+
+            var user = users.findByPhone(phone).orElseThrow();
+            user.setResendAt(java.time.Instant.now().minusSeconds(1));
+            users.saveAndFlush(user);
+            call("POST", "/auth/verify", null, body, 400);
+            var fresh = call("POST", "/auth/login", null, login, 202);
+            assertNotEquals(challenge.get("challengeId"), fresh.get("challengeId"));
+            org.mockito.Mockito.verify(sms, org.mockito.Mockito.times(2)).send(org.mockito.Mockito.eq("+91" + phone), codes.capture());
+            String verify = """
+                    {"challengeId":"%s","otp":"%s"}
+                    """.formatted(fresh.get("challengeId").asString(), codes.getValue());
+            call("POST", "/auth/verify", null, body, 400);
+            var result = call("POST", "/auth/verify", null, verify, 200);
+            assertTrue(result.has("token"));
+            assertEquals(role, result.get("user").get("role").asString());
+            call("POST", "/auth/verify", null, verify, 400);
+            call("POST", "/auth/login", null, login, 400);
+        }
+    }
+
     @Test
     void invalidInputAndEmptySearch() throws Exception {
         assertEquals("UP", call("GET", "/health", null, null, 200).get("status").asString());
@@ -108,10 +156,23 @@ class RideApiIntegrationTest {
         call("PATCH", status + "DRIVER_ARRIVED", rider, null, 403);
         call("PATCH", status + "COMPLETED", driver, null, 409);
         checkTracking(trip, rider, driver);
-        for (var step : new String[]{"DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"}) {
-            var result = call("PATCH", status + step, driver, null, 200);
-            assertEquals(step, result.get("status").asString());
-        }
+        String otp = ride.get("startOtp").asString();
+        assertTrue(otp.matches("[0-9]{6}"));
+        assertTrue(call("GET", ACTIVE, driver, null, 200).get("startOtp").isNull());
+        assertTrue(call("GET", trip, driver, null, 200).get("startOtp").isNull());
+        String valid = "{\"otp\":\"" + otp + "\"}";
+        String wrong = valid.replace(otp, otp.equals("000000") ? "111111" : "000000");
+        String start = status + "IN_PROGRESS";
+        call("PATCH", start, driver, valid, 409);
+        assertTrue(call("PATCH", status + "DRIVER_ARRIVED", driver, null, 200).get("startOtp").isNull());
+        assertEquals(otp, call("GET", ACTIVE, rider, null, 200).get("startOtp").asString());
+        call("PATCH", start, rider, valid, 403);
+        call("PATCH", start, driver, null, 400);
+        call("PATCH", start, driver, wrong, 400);
+        assertEquals("IN_PROGRESS", call("PATCH", start, driver, valid, 200).get("status").asString());
+        assertTrue(call("GET", ACTIVE, rider, null, 200).get("startOtp").isNull());
+        call("PATCH", start, driver, valid, 409);
+        call("PATCH", status + "COMPLETED", driver, null, 200);
         var completed = call("GET", trip, rider, null, 200);
         assertEquals(quote.get("total"), completed.get("finalFare"));
         assertTrue(call("GET", PROFILE, driver, null, 200).get("available").asBoolean());

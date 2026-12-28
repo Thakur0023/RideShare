@@ -1,6 +1,8 @@
 package com.ankit.rideshare.controller;
 
 import com.ankit.rideshare.dto.LoginRequest;
+import com.ankit.rideshare.dto.VerifyRequest;
+import com.ankit.rideshare.service.LoginOtpService;
 import com.ankit.rideshare.dto.LoginResponse;
 import com.ankit.rideshare.dto.RegisterRequest;
 import com.ankit.rideshare.dto.UserResponse;
@@ -21,7 +23,10 @@ public class AuthController {
     private final UserService userService;
     private final JwtService jwtService;
 
-    public AuthController(UserService userService, JwtService jwtService) {
+    private final LoginOtpService otp;
+
+    public AuthController(UserService userService, JwtService jwtService, LoginOtpService otp) {
+        this.otp = otp;
         this.userService = userService;
         this.jwtService = jwtService;
     }
@@ -33,9 +38,17 @@ public class AuthController {
 
     }
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@jakarta.validation.Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@jakarta.validation.Valid @RequestBody LoginRequest request) {
         User user = userService.authenticate(request.phone(), request.password());
+        if (Boolean.TRUE.equals(request.sms())) {
+            return ResponseEntity.accepted().body(otp.send(user.getId()));
+        }
         String token = jwtService.generateToken(user);
         return ResponseEntity.ok(new LoginResponse(token, UserResponse.from(user)));
+    }
+
+    @PostMapping("/verify")
+    public LoginResponse verify(@jakarta.validation.Valid @RequestBody VerifyRequest request) {
+        return otp.verify(request);
     }
 }

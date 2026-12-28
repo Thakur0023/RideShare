@@ -12,11 +12,14 @@ public class RideMapper {
 
     private final UserRepository userRepository;
 
-    public RideMapper(UserRepository userRepository) {
+    private final RideStartCode startCode;
+
+    public RideMapper(UserRepository userRepository, RideStartCode startCode) {
+        this.startCode = startCode;
         this.userRepository = userRepository;
     }
 
-    public RideResponse toResponse(Ride ride) {
+    public RideResponse toResponse(Ride ride, Long viewer) {
         return new RideResponse(
                 ride.getId(),
                 ride.getRiderId(),
@@ -34,6 +37,7 @@ public class RideMapper {
                 ride.getFinalFare(),
                 ride.getRequestedAt(),
                 ride.getCompletedAt(),
+                startCode.forViewer(ride, viewer),
                 fareOf(ride)
         );
     }
